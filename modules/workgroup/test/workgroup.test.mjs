@@ -1,9 +1,9 @@
-// 工作群的纯逻辑测试：判定规则、白名单解析、扫描间隔下限。
+// 指挥台的纯逻辑测试：判定规则、白名单解析、扫描间隔下限。
 // 全部离线——不连 QQ、不写文件、不装任何依赖。
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import mod, { digits, parseWhitelist, isWorkGroupMembers, scanInterval } from '../index.mjs'
+import mod, { digits, parseWhitelist, isWorkGroupMembers, isPairPost, scanInterval } from '../index.mjs'
 
 const OWNER = '10001'
 const BOT = '20002'
@@ -46,7 +46,7 @@ test('白名单：多种分隔符、去重、太短的丢掉', () => {
   assert.deepEqual(parseWhitelist(null), [])
 })
 
-test('全员自己人的群才判成工作群', () => {
+test('全员自己人的群才判成指挥台', () => {
   const allowed = allowedOf('30003', '40004')
   // 主人 + 两个白名单成员 + 机器人自己
   assert.equal(isWorkGroupMembers(['10001', '30003', '40004', '20002'], allowed, OWNER), true)
@@ -61,7 +61,7 @@ test('全员自己人的群才判成工作群', () => {
   assert.equal(isWorkGroupMembers(['10001', '30003'], allowed, ''), false)
 })
 
-test('只有主人一个人的群也算工作群', () => {
+test('只有主人和机器人的两人群就是一种指挥台', () => {
   const allowed = allowedOf()
   assert.equal(isWorkGroupMembers(['10001', '20002'], allowed, OWNER), true)
 })
@@ -132,7 +132,7 @@ test('setup 是幂等可挂载的：只依赖 api 上文档里有的方法', asy
   assert.deepEqual([...new Set(calls.on)].sort(), ['group/decide', 'model', 'reply', 'reply/items', 'send'])
   assert.equal(calls.rule.length, 1)
   assert.equal(calls.context.length, 1)
-  assert.deepEqual(calls.command, ['工作群'])
+  assert.deepEqual(calls.command, ['指挥台'])
 
   // 断线时启动那次扫描应该什么都不做
   assert.deepEqual(calls.setConfig, [])
@@ -242,4 +242,17 @@ test('最终出口也拦表情：本地图 sub_type=1、商城表情 emoji_id，
   assert.equal(handlers['send']([localSticker], { chatId: `group:${WORK_GID}` }), null)
   // 别的群不动
   assert.equal(handlers['send']([text, localSticker], { chatId: `group:${OTHER_GID}` }), undefined)
+})
+test('两人群的识别：只有主人和机器人两个人', () => {
+  assert.equal(isPairPost(['10001', '20002'], OWNER, BOT), true)
+  assert.equal(isPairPost([10001, 20002], OWNER, BOT), true) // 数字也认
+  assert.equal(isPairPost(['10001', '20002', '30003'], OWNER, BOT), false) // 多一个人就不是
+  assert.equal(isPairPost(['10001'], OWNER, BOT), false) // 机器人不在群里
+  assert.equal(isPairPost(['20002', '30003'], OWNER, BOT), false) // 主人不在群里
+  assert.equal(isPairPost([], OWNER, BOT), false)
+  assert.equal(isPairPost(null, OWNER, BOT), false)
+  assert.equal(isPairPost(['10001', '20002'], '', BOT), false) // 没配 ownerQQ
+  assert.equal(isPairPost(['10001', '20002'], OWNER, ''), false) // 没配 botQQ
+  // 脏数据按数字比
+  assert.equal(isPairPost([' 10001 ', '20002', ''], OWNER, BOT), true)
 })
