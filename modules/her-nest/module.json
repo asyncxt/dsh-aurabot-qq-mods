@@ -1,0 +1,22 @@
+{
+  "id": "her-nest",
+  "name": "她的小窝",
+  "version": "1.0.0",
+  "description": "把聊天里产出的东西收进一个主人指定的本地目录：按件记编号、算容量、能翻能扔；位置和上限都在面板里改",
+  "category": "tool",
+  "tags": [
+    "归档",
+    "文件",
+    "本地存储"
+  ],
+  "author": "asyncxt",
+  "license": "MIT",
+  "api": 1,
+  "minPluginVersion": "1.2.0",
+  "requires": [],
+  "capabilities": [
+    "filesystem",
+    "plugin-config",
+    "plugin-internals"
+  ]
+}
