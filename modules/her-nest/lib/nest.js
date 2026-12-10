@@ -52,14 +52,16 @@ export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
 /**
  * 小窝根目录：设置留空就用数据目录里的 nest/（跟着插件备份走）。
- * 填了就必须是绝对路径，而且不能是整个盘符根目录（免得一次误配把整块盘当小窝）。
+ * 填了就必须是绝对路径，而且不能是整个磁盘根目录（免得一次误配把整块盘当小窝）。
+ * 提示语按平台给例子，不然 Linux 上会看到一条 Windows 风格的「比如」。
  */
 export function resolveRoot(setting, dataDir) {
   const raw = String(setting ?? '').trim()
   if (!raw) return join(dataDir, 'nest')
-  if (!isAbsolute(raw)) throw new Error('小窝目录要写绝对路径，比如 D:\\她的小窝')
+  const sample = process.platform === 'win32' ? 'D:\\她的小窝' : '/home/你/她的小窝'
+  if (!isAbsolute(raw)) throw new Error(`小窝目录要写绝对路径，比如 ${sample}`)
   const abs = resolve(raw)
-  if (abs === parse(abs).root) throw new Error('小窝不能直接放在盘符根目录')
+  if (abs === parse(abs).root) throw new Error('小窝不能直接放在磁盘根目录，换个文件夹')
   return abs
 }
 

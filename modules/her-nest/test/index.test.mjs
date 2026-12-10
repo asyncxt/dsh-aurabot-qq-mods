@@ -93,12 +93,20 @@ function makeApi({ settings = {}, config = {}, ownerTurn = true } = {}) {
 
 // ---------- 纯函数 ----------
 
+// 路径语义按平台区分：CI 跑在 Linux 上，Windows 风格的 "C:\\data" 在那边不是有效路径
+const WIN = process.platform === 'win32'
+const SEP = WIN ? '\\' : '/'
+// 造一个「基准目录 / 它下面的文件」这一对
+const base = WIN ? 'C:\\data' : '/data'
+const child = join(base, 'a.txt')
+const sibling = WIN ? 'C:\\data2\\a.txt' : '/data2/a.txt'
+
 test('isInside 不会被同前缀目录骗过', () => {
-  assert.equal(isInside('C:\\data', 'C:\\data\\a.txt'), true)
-  assert.equal(isInside('C:\\data', 'C:\\data'), true)
-  // 这条是重点：C:\data2 不在 C:\data 里面
-  assert.equal(isInside('C:\\data', 'C:\\data2\\a.txt'), false)
-  assert.equal(isInside('C:\\data', 'C:\\data\\..\\etc'), false)
+  assert.equal(isInside(base, child), true)
+  assert.equal(isInside(base, base), true)
+  // 这条是重点：data2 不在 data 里面
+  assert.equal(isInside(base, sibling), false)
+  assert.equal(isInside(base, join(base, '..', 'etc')), false)
 })
 
 test('safeName 去掉非法字符、避开保留名', () => {
@@ -111,12 +119,14 @@ test('safeName 去掉非法字符、避开保留名', () => {
   assert.equal(Array.from(safeName('x'.repeat(200))).length, 80)
 })
 
-test('resolveRoot：留空用数据目录，盘符根目录被拒', () => {
+test('resolveRoot：留空用数据目录，磁盘根目录被拒', () => {
   const dataDir = join(tmpdir(), 'x')
   assert.equal(resolveRoot('', dataDir), join(dataDir, 'nest'))
   assert.throws(() => resolveRoot('relative/path', dataDir), /绝对路径/)
-  assert.throws(() => resolveRoot('C:\\', dataDir), /盘符根目录/)
-  assert.equal(resolveRoot('D:\\她的小窝', dataDir), resolve('D:\\她的小窝'))
+  // 各平台的根：Windows 是 C:\，类 Unix 是 /
+  assert.throws(() => resolveRoot(WIN ? 'C:\\' : '/', dataDir), /磁盘根目录/)
+  const target = WIN ? 'D:\\她的小窝' : '/srv/她的小窝'
+  assert.equal(resolveRoot(target, dataDir), resolve(target))
 })
 
 test('looksLikePath：明确路径才当路径，普通文字带斜杠不算', () => {
@@ -419,11 +429,11 @@ test('setting 改了根目录，文件跟着落到新地方', async () => {
 })
 
 test('小窝位置填错时命令给出可读的拒绝理由，不抛错', async () => {
-  const h = makeApi({ settings: { root: 'C:\\' } })
+  const h = makeApi({ settings: { root: WIN ? 'C:\\' : '/' } })
   try {
     mod.setup(h.api)
     // 命令里 resolveRoot 会抛，插件会把它变成失败提示；这里确认它确实抛得干净
-    await assert.rejects(() => h.runCommand('窝', ''), /盘符根目录/)
+    await assert.rejects(() => h.runCommand('窝', ''), /磁盘根目录/)
   } finally { h.cleanup() }
 })
 
